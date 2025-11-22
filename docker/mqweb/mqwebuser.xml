@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<server>
+    <featureManager>
+        <feature>appSecurity-2.0</feature>
+        <feature>restConnector-2.0</feature>
+        <feature>basicAuthenticationMQ-1.0</feature>
+        <feature>mqConsole</feature>
+    </featureManager>
+
+    <basicRegistry id="basic" realm="MQRealm">
+        <user name="mqm" password="password"/>
+        <user name="mqadmin" password="mqadmin"/>
+
+        <group name="MQWebAdmin">
+            <member name="mqm"/>
+        </group>
+        <group name="MQWebUser">
+            <member name="mqm"/>
+        </group>
+    </basicRegistry>
+    
+    <administrator-role>
+        <user>mqm</user>
+    </administrator-role>
+    
+    <mqWebAdminRest>
+        <qmgrName>*</qmgrName>
+    </mqWebAdminRest>
+    
+    <webAppSecurity httpOnlyCookies="true" csrfProtection="false"/>
+    
+    <variable name="mqRestGatewayEnabled" value="true"/>
+    <variable name="mqRestGatewayQmgr" value="MQWEB"/>
+</server>

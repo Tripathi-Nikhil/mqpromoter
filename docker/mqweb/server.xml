@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<server>
+  <include location="${wlp.install.dir}/mq/etc/mqweb.xml"/>
+  <include location="mqwebcontainer.xml"/>
+  <include location="mqwebexternal.xml"/>
+  <include location="mqwebuser.xml"/>
+
+  <httpEndpoint id="defaultHttpEndpoint" host="*" httpPort="9080" />
+
+  <httpEndpoint id="secureHttpEndpoint"
+                host="*"
+                httpsPort="9443"
+                sslRef="httpsSSLConfig" />
+
+  <ssl id="httpsSSLConfig"
+       keyStoreRef="mqwebKeyStore"
+       trustStoreRef="mqwebTrustStore"
+       clientAuthenticationSupported="true"
+       clientAuthenticationRequired="false" />
+
+  <ssl id="mqClientSSLConfig"
+       keyStoreRef="mqwebKeyStore"
+       trustStoreRef="mqwebTrustStore"
+       sslProtocol="TLSv1.2"
+       sslCipherSuite="TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384" />
+
+  <keyStore id="mqwebKeyStore"
+            location="/var/mqm/qmgrs/MQWEB/ssl/key.kdb"
+            type="CMS"
+            provider="IBMCMSProvider"
+            password="changeit" />
+
+  <keyStore id="mqwebTrustStore"
+            location="/var/mqm/qmgrs/MQWEB/ssl/key.kdb"
+            type="CMS"
+            provider="IBMCMSProvider"
+            password="changeit" />
+</server>

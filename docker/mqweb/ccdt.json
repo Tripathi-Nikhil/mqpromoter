@@ -1,0 +1,56 @@
+{
+  "channel": [
+    {
+      "name": "REST.SVRCONN",
+      "clientConnection": {
+        "connection": [
+          {
+            "host": "qm1",
+            "port": 1414
+          }
+        ],
+        "queueManager": "QM1"
+      },
+      "type": "clientConnection"
+    },
+    {
+      "name": "REST.SVRCONN",
+      "clientConnection": {
+        "connection": [
+          {
+            "host": "qm2",
+            "port": 1414
+          }
+        ],
+        "queueManager": "QM2"
+      },
+      "type": "clientConnection"
+    },
+    {
+      "name": "REST.SVRCONN",
+      "clientConnection": {
+        "connection": [
+          {
+            "host": "qm3",
+            "port": 1414
+          }
+        ],
+        "queueManager": "QM3"
+      },
+      "type": "clientConnection"
+    },
+    {
+      "name": "REST.SVRCONN",
+      "clientConnection": {
+        "connection": [
+          {
+            "host": "qm4",
+            "port": 1414
+          }
+        ],
+        "queueManager": "QM4"
+      },
+      "type": "clientConnection"
+    }
+  ]
+}

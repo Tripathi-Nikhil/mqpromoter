@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IBM MQ Management Console</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fas fa-server"></i>
+                    <h2>MQ Console</h2>
+                </div>
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span>{{ user.username|capitalize }}</span>
+                    <a href="{{ url_for('logout') }}" class="logout-btn" title="Logout">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </a>
+                </div>
+            </div>
+
+            <div class="yaml-section">
+                <div class="section-header">
+                    <h3><i class="fas fa-file-code"></i> YAML Configuration</h3>
+                    <div class="yaml-actions">
+                        <button id="generate-yml-btn" class="btn btn-secondary" title="Generate YAML">
+                            <i class="fas fa-magic"></i> Generate
+                        </button>
+                        <button id="load-yml-btn" class="btn btn-secondary" title="Load YAML">
+                            <i class="fas fa-upload"></i> Load
+                        </button>
+                        <button id="download-yml-btn" class="btn btn-secondary" title="Download YAML" disabled>
+                            <i class="fas fa-download"></i> Download
+                        </button>
+                    </div>
+                </div>
+
+                <div class="file-upload-area">
+                    <label for="file-upload" class="upload-btn">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <span>Upload YAML File</span>
+                        <small>or drag & drop</small>
+                    </label>
+                    <input id="file-upload" type="file" accept=".yml,.yaml" style="display:none;">
+                </div>
+
+                <div class="yaml-editor">
+                    <textarea id="yaml-input" placeholder="Paste your YAML configuration here...&#10;&#10;Example:&#10;QM1:&#10;  QUEUES:&#10;  - TYPE: QLOCAL&#10;    NAME: SBI.TEST.QUEUE&#10;    DESCR: Test queue&#10;    GET: ENABLED&#10;    PUT: ENABLED"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="content-header">
+                <div class="header-info">
+                    <h1>IBM MQ Management Console</h1>
+                    <p>Validate and implement MQ object configurations across multiple queue managers</p>
+                </div>
+                <div class="status-indicator">
+                    <div class="status-dot" id="status-dot"></div>
+                    <span id="status-text">Ready</span>
+                </div>
+            </div>
+
+            <div class="action-panel">
+                <div class="action-buttons">
+                    <button id="validate-btn" class="btn btn-primary">
+                        <i class="fas fa-check-circle"></i>
+                        Validate Configuration
+                    </button>
+                    <button id="implement-btn" class="btn btn-success" disabled>
+                        <i class="fas fa-rocket"></i>
+                        Implement Changes
+                    </button>
+                    <button id="clear-btn" class="btn btn-outline">
+                        <i class="fas fa-eraser"></i>
+                        Clear
+                    </button>
+                </div>
+                <div class="progress-bar" id="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+            </div>
+
+            <div class="output-section">
+                <div class="output-header">
+                    <h3><i class="fas fa-terminal"></i> Execution Log</h3>
+                    <div class="output-actions">
+                        <button id="clear-log-btn" class="btn btn-sm btn-outline">
+                            <i class="fas fa-trash"></i> Clear Log
+                        </button>
+                        <button id="copy-log-btn" class="btn btn-sm btn-outline">
+                            <i class="fas fa-copy"></i> Copy Log
+                        </button>
+                    </div>
+                </div>
+                <div class="output-log" id="log-output">
+                    <div class="log-entry log-info">
+                        <span class="log-time">[<span id="current-time"></span>]</span>
+                        <span class="log-message">Welcome to IBM MQ Management Console. Ready to validate and implement configurations.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generate YAML Modal -->
+    <div id="generateModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-magic"></i> Generate YAML Configuration</h3>
+                <button class="modal-close" id="modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="pop-qm">Queue Manager</label>
+                    <select id="pop-qm" class="form-control">
+                        {% for qm in ['QM1','QM2','QM3','QM4','MQWEB'] %}
+                            <option value="{{ qm }}">{{ qm }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="pop-type">Object Type</label>
+                    <select id="pop-type" class="form-control">
+                        <option value="local_queue">Local Queue (QLOCAL)</option>
+                        <option value="alias_queue">Alias Queue (QALIAS)</option>
+                        <option value="subscription">Subscription</option>
+                        <option value="process">Process</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="pop-name">Object Name</label>
+                    <input type="text" id="pop-name" class="form-control" placeholder="e.g., SBI.TEST.QUEUE" />
+                    <small class="form-help">Leave empty to generate template for all objects of this type</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="pop-prefix">Middleware ID Prefix</label>
+                    <input type="text" id="pop-prefix" class="form-control" placeholder="e.g., SBI, CANARA, HDFC" value="SBI" />
+                    <small class="form-help">Enter the middleware ID prefix for object naming</small>
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="pop-include-authrec" checked>
+                        Include Authorization Records (AUTHREC)
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="modal-cancel-btn" class="btn btn-outline">Cancel</button>
+                <button id="modal-generate-btn" class="btn btn-primary">
+                    <i class="fas fa-magic"></i> Generate YAML
+                </button>
+            </div>
+            <div id="modal-message" class="modal-message"></div>
+        </div>
+    </div>
+
+    <!-- Load YAML Modal -->
+    <div id="loadModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-upload"></i> Load YAML Configuration</h3>
+                <button class="modal-close" id="load-modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="load-qm">Queue Manager</label>
+                    <select id="load-qm" class="form-control">
+                        {% for qm in ['QM1','QM2','QM3','QM4','MQWEB'] %}
+                            <option value="{{ qm }}">{{ qm }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="load-type">Object Type</label>
+                    <select id="load-type" class="form-control">
+                        <option value="all">All Objects</option>
+                        <option value="local_queue">Local Queues</option>
+                        <option value="alias_queue">Alias Queues</option>
+                        <option value="subscription">Subscriptions</option>
+                        <option value="process">Processes</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="load-prefix">Filter by Prefix</label>
+                    <select id="load-prefix" class="form-control">
+                        <option value="all">All Prefixes</option>
+                        <option value="sbi">SBI</option>
+                        <option value="canara">CANARA</option>
+                        <option value="hdfc">HDFC</option>
+                        <option value="idfc">IDFC</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="load-modal-cancel-btn" class="btn btn-outline">Cancel</button>
+                <button id="load-modal-load-btn" class="btn btn-primary">
+                    <i class="fas fa-download"></i> Load Configuration
+                </button>
+            </div>
+            <div id="load-modal-message" class="modal-message"></div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

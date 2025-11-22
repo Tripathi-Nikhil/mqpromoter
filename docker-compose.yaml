@@ -1,0 +1,238 @@
+services:
+  qm1:
+    build:
+      context: .
+      dockerfile: ./docker/qm1/Dockerfile
+    container_name: qm1
+    ports:
+      - "1411:1414"
+    environment:
+      - LICENSE=accept
+      - MQ_QMGR_NAME=QM1
+      - MQ_APP_USER=${QM1_APP_USER}
+      - MQ_APP_PASSWORD=${QM1_APP_PASSWORD}
+    volumes:
+      - ./docker/qm1/config.mqsc:/etc/mqm/config.mqsc
+      - ./docker/qm1/ssl/:/tmp/ssl
+    networks:
+      - mq_cluster_net
+
+  qm2:
+    build:
+      context: .
+      dockerfile: ./docker/qm2/Dockerfile
+    container_name: qm2
+    ports:
+      - "1412:1414"
+    environment:
+      - LICENSE=accept
+      - MQ_QMGR_NAME=QM2
+      - MQ_APP_PASSWORD=${QM2_APP_PASSWORD}
+    volumes:
+      - ./docker/qm2/config.mqsc:/etc/mqm/config.mqsc
+      - ./docker/qm2/ssl/:/tmp/ssl
+    networks:
+      - mq_cluster_net
+
+  qm3:
+    build:
+      context: .
+      dockerfile: ./docker/qm3/Dockerfile
+    container_name: qm3
+    ports:
+      - "1413:1414"
+    environment:
+      - LICENSE=accept
+      - MQ_QMGR_NAME=QM3
+      - MQ_APP_PASSWORD=${QM3_APP_PASSWORD}
+    volumes:
+      - ./docker/qm3/config.mqsc:/etc/mqm/config.mqsc
+      - ./docker/qm3/ssl/:/tmp/ssl
+    networks:
+      - mq_cluster_net
+
+  qm4:
+    build:
+      context: .
+      dockerfile: ./docker/qm4/Dockerfile
+    container_name: qm4
+    ports:
+      - "1414:1414"
+    environment:
+      - LICENSE=accept
+      - MQ_QMGR_NAME=QM4
+      - MQ_APP_PASSWORD=${QM4_APP_PASSWORD}
+    volumes:
+      - ./docker/qm4/config.mqsc:/etc/mqm/config.mqsc
+      - ./docker/qm4/ssl/:/tmp/ssl
+    networks:
+      - mq_cluster_net
+      
+  mqweb:
+    build:
+      context: .
+      dockerfile: ./docker/mqweb/Dockerfile
+    container_name: mqweb
+    ports:
+      - "1415:1414"
+      - "9443:9443"
+    environment:
+      - LICENSE=accept
+      - MQ_QMGR_NAME=MQWEB
+      - MQ_ENABLE_EMBEDDED_WEB_SERVER=1
+    volumes:
+      - ./docker/mqweb/config.mqsc:/etc/mqm/config.mqsc
+      - ./docker/mqweb/mqwebuser.xml:/etc/mqm/web/installations/Installation1/servers/mqweb/mqwebuser.xml
+      - ./docker/mqweb/server.xml:/etc/mqm/web/installations/Installation1/servers/mqweb/server.xml
+      - ./docker/mqweb/ccdt.json:/etc/mqm/ccdt.json
+      - ./docker/mqweb/ssl/:/tmp/ssl
+    networks:
+      - mq_cluster_net
+
+  mqpromoter:
+    build:
+      context: .
+      dockerfile: ./docker/mqpromoter/Dockerfile
+    container_name: mqpromoter
+    ports:
+      - "4567:4567"
+    environment:
+      - DEBUG=${DEBUG:-False}
+      - MQ_USERNAME=${MQ_USERNAME:-mqm}
+      - MQ_PASSWORD=${MQ_PASSWORD}
+      - MQ_TIMEOUT=${MQ_TIMEOUT:-30}
+      - MQ_VERIFY_SSL=${MQ_VERIFY_SSL:-False}
+      - SECRET_KEY=${SECRET_KEY}
+    volumes:
+      - ./mq_promoter/static:/app/static
+      - ./logs:/app/logs
+    networks:
+      - mq_cluster_net
+
+  # Monitoring stack (Prometheus + Grafana) on same network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    networks:
+      - mq_cluster_net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - mq_cluster_net
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    ports:
+      - "9100:9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    networks:
+      - mq_cluster_net
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    privileged: true
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    networks:
+      - mq_cluster_net
+    restart: unless-stopped
+
+  # ELK Stack for Log Management
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - mq_cluster_net
+    restart: unless-stopped
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.11.0
+    container_name: logstash
+    ports:
+      - "5044:5044"
+      - "9600:9600"
+    volumes:
+      - ./monitoring/elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./logs:/usr/share/logstash/logs
+    depends_on:
+      - elasticsearch
+    networks:
+      - mq_cluster_net
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: kibana
+    ports:
+      - "5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+    networks:
+      - mq_cluster_net
+    restart: unless-stopped
+
+networks:
+  mq_cluster_net:
+    driver: bridge
+
+volumes:
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
